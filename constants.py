@@ -1,4 +1,3 @@
-
 import pathlib
 
 ### Task parameters
@@ -32,21 +31,6 @@ SIM_TASK_CONFIGS = {
         'camera_names': ['top']
     },
 }
-
-### DAgger settings (NEW: ACT + human-in-the-loop DAgger)
-# who produced the action at a timestep; saved per timestep as 'is_intervention'
-POLICY_CONTROL = 0
-HUMAN_CONTROL = 1
-
-DAGGER_CONFIG = {
-    'episodes_per_round': 20,        # collect this many rollouts, then retrain
-    'expert_sample_fraction': 0.5,   # share of training samples taken from human corrections (tune this)
-    'retrain_from_scratch': True,    # False = continue from the previous checkpoint
-}
-
-def get_dagger_round_dir(task_name, round_idx):
-    # rollouts go in their own folder, so the original demos are never overwritten
-    return f'{DATA_DIR}/{task_name}_dagger/round_{round_idx}'
 
 ### Simulation envs fixed constants
 DT = 0.02
