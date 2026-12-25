@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import torch
 
-from .models import build_ACT_model
+from .models.detr_vae import build as build_ACT_model
 
 DEFAULTS = dict(
     # robot and data

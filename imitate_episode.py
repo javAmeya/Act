@@ -1,7 +1,7 @@
 """Train ACT on recorded demonstrations, or evaluate a checkpoint with rollouts.
 
-Train:  python imitate_episodes.py --ckpt_dir ckpt --dataset_dir data
-Eval:   python imitate_episodes.py --ckpt_dir ckpt --eval --env my_env:make_env --temporal_agg
+Train:  python imitate_episode.py --ckpt_dir ckpt --dataset_dir data
+Eval:   python imitate_episode.py --ckpt_dir ckpt --eval --env so101_env:make_env --temporal_agg
 """
 import argparse
 import importlib
@@ -11,7 +11,7 @@ import pickle
 import numpy as np
 import torch
 
-from data_utils import load_data
+from utils import load_data
 from policy import ACTPolicy
 
 
@@ -115,9 +115,9 @@ def rollout(policy, env, stats, args):
 
         action = ensembler.step(t, chunk) if args.temporal_agg else chunk[t % k]
         action = action.cpu().numpy() * stats["action_std"] + stats["action_mean"]
-        obs, success = env.step(action)
-        if success:
-            return True
+        obs, result = env.step(action)
+        if result is not None:          # True = success, False = stopped as a failure
+            return result
     return False
 
 
@@ -163,7 +163,7 @@ def main():
     p.add_argument("--env", help="module:function that returns your environment")
     p.add_argument("--ckpt_name", default="policy_best.ckpt")
     p.add_argument("--num_rollouts", type=int, default=50)
-    p.add_argument("--max_timesteps", type=int, default=400)
+    p.add_argument("--max_timesteps", type=int, default=900)
     p.add_argument("--temporal_agg", action="store_true")
     args = p.parse_args()
 
