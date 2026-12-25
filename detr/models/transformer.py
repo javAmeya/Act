@@ -7,7 +7,7 @@ from torch import nn
 
 class Transformer(nn.Module):
     def __init__(self, d_model=512, nhead=8, num_encoder_layers=4,
-                 num_decoder_layers=7, dim_feedforward=3200, dropout=0.1):
+                 num_decoder_layers=1, dim_feedforward=3200, dropout=0.1):
         super().__init__()
         self.d_model = d_model
 
@@ -43,6 +43,13 @@ class Transformer(nn.Module):
         tgt = torch.zeros_like(query_pos)                                           # (k, B, C)
         hs = self.decoder(tgt, memory, pos=pos_embed, query_pos=query_pos)          # (k, B, C)
         return hs.transpose(0, 1)                                                   # (B, k, C)
+
+
+def build_transformer(args):
+    return Transformer(d_model=args.hidden_dim, nhead=args.nheads,
+                       num_encoder_layers=args.enc_layers,
+                       num_decoder_layers=args.dec_layers,
+                       dim_feedforward=args.dim_feedforward, dropout=args.dropout)
 
 
 class TransformerEncoder(nn.Module):
