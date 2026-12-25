@@ -2,7 +2,8 @@
 import torch
 from torch import nn
 
-from .transformer import TransformerEncoder, TransformerEncoderLayer
+from .backbone import build_backbone
+from .transformer import TransformerEncoder, TransformerEncoderLayer, build_transformer
 
 
 def reparametrize(mu, logvar):
@@ -115,3 +116,22 @@ class DETRVAE(nn.Module):
                               self.query_embed.weight)                # (B, k, C)
         a_hat = self.action_head(hs)                                  # (B, k, state_dim)
         return a_hat, mu, logvar
+
+def build(args):
+    """Create the parts from the config and assemble the full ACT model."""
+    backbones = [build_backbone(args)]          # one, shared by all cameras
+    transformer = build_transformer(args)
+
+    model = DETRVAE(backbones, transformer,
+                    state_dim=args.state_dim,
+                    camera_names=args.camera_names,
+                    num_queries=args.num_queries,
+                    latent_dim=args.latent_dim,
+                    nhead=args.nheads,
+                    num_encoder_layers=args.enc_layers,    # CVAE encoder
+                    dim_feedforward=args.dim_feedforward,
+                    dropout=args.dropout)
+
+    n_parameters = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    print("number of parameters: %.2fM" % (n_parameters / 1e6))
+    return model

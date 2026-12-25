@@ -4,6 +4,8 @@ import torchvision
 from torch import nn
 from torchvision.models._utils import IntermediateLayerGetter
 
+from .position_encoding import PositionEmbeddingSine
+
 
 class FrozenBatchNorm2d(nn.Module):
     """BatchNorm2d whose statistics and affine parameters never change."""
@@ -57,3 +59,8 @@ class Joiner(nn.Sequential):
             features.append(feat)
             pos.append(self[1](feat).to(feat.dtype))
         return features, pos
+
+def build_backbone(args):
+    position_embedding = PositionEmbeddingSine(args.hidden_dim // 2)
+    backbone = Backbone(args.backbone, pretrained=args.pretrained_backbone)
+    return Joiner(backbone, position_embedding)
