@@ -99,17 +99,17 @@ class DETRVAE(nn.Module):
             latent_sample = qpos.new_zeros(bs, self.latent_dim)
         latent_input = self.latent_out_proj(latent_sample)          # (B, C)
 
-        all_cam_features, all_cam_pos = [], []
-        for cam_id, _ in enumerate(self.camera_names):
-            features, pos = self.backbones[0](image[:, cam_id])
-            all_cam_features.append(self.input_proj(features[0]))
-            all_cam_pos.append(pos[0])
+        # all cameras go through the shared backbone in one batch
+        num_cam = len(self.camera_names)
+        features, pos = self.backbones[0](image.flatten(0, 1))      # (B * num_cam, C, h, w)
+        feat = self.input_proj(features[0])
+        feat = feat.unflatten(0, (bs, num_cam))                     # (B, num_cam, C, h, w)
 
         proprio_input = self.input_proj_robot_state(qpos)
 
         # join the cameras side by side (along width)
-        src = torch.cat(all_cam_features, dim=3)
-        pos = torch.cat(all_cam_pos, dim=3)
+        src = torch.cat(feat.unbind(1), dim=3)
+        pos = torch.cat([pos[0]] * num_cam, dim=3)
 
         hs = self.transformer(src, pos, latent_input, proprio_input,
                               self.additional_pos_embed.weight,

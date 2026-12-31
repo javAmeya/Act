@@ -7,9 +7,9 @@ from .models.detr_vae import build as build_ACT_model
 
 DEFAULTS = dict(
     # robot and data
-    state_dim=14,
-    camera_names=["top"],
-    num_queries=100,            # chunk size k
+    state_dim=14,               # bimanual YAM
+    camera_names=["top", "left", "right"],
+    num_queries=60,             # chunk size k
     # backbone
     backbone="resnet18",
     pretrained_backbone=True,
@@ -22,7 +22,7 @@ DEFAULTS = dict(
     dropout=0.1,
     latent_dim=32,
     # optimizer
-    lr=1e-5,
+    lr=5e-5,
     lr_backbone=1e-5,
     weight_decay=1e-4,
 )
@@ -46,5 +46,6 @@ def build_ACT_model_and_optimizer(overrides=None):
                     if "backbone" in n and p.requires_grad],
          "lr": args.lr_backbone},
     ]
-    optimizer = torch.optim.AdamW(param_dicts, lr=args.lr, weight_decay=args.weight_decay)
+    optimizer = torch.optim.AdamW(param_dicts, lr=args.lr, weight_decay=args.weight_decay,
+                                  fused=torch.cuda.is_available())
     return model, optimizer
