@@ -10,7 +10,7 @@ from utils import resize_pad
 
 
 class YAMEnv:
-    def __init__(self, task, camera_names, camera_backend="mjwarp"):
+    def __init__(self, task, camera_names, camera_backend="mujoco", start_qpos=None):
         self.camera_names = camera_names
         spec = abc_sim.get_task_spec(task)
         if spec.evaluator_name is None:
@@ -18,6 +18,9 @@ class YAMEnv:
         self.env = abc_sim.make_env(task=spec.name, render_cameras=True,
                                     camera_backend=camera_backend,
                                     camera_height=SIM_HEIGHT, camera_width=SIM_WIDTH)
+        if start_qpos is not None:           # begin where the training episodes begin
+            start = np.asarray(start_qpos, dtype=np.float32)
+            self.env.get_init_q = lambda: start.copy()
 
     def reset(self, seed):
         self.env.forget_arm_state()          # every rollout starts from the home pose

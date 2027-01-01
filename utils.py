@@ -69,6 +69,9 @@ def get_norm_stats(episodes):
     for name, part in (("qpos", data[:, :STATE_DIM]), ("action", data[:, STATE_DIM:])):
         stats[f"{name}_mean"] = part.mean(0).astype(np.float32)
         stats[f"{name}_std"] = np.clip(part.std(0), 1e-2, None).astype(np.float32)
+    # the pose episodes begin from; evaluation has to start the arms there
+    stats["start_qpos"] = np.mean([read_table(e)[0, :STATE_DIM] for e in episodes],
+                                  axis=0).astype(np.float32)
     return stats
 
 

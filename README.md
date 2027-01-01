@@ -33,3 +33,6 @@ Add `--resume` to continue a stopped run.
 
 ACT has no language input, so train one model per task, and skip tasks where the
 instruction changes between episodes (e.g. put_relative, multi_drawer_search).
+Evaluation renders with `mujoco` and starts the arms at the mean first pose of the training
+episodes. On a headless server set `MUJOCO_GL=egl`. If it is very slow, check that EGL is
+using the NVIDIA GPU and not `llvmpipe` (CPU).

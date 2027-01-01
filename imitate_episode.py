@@ -14,7 +14,7 @@ import torch
 
 from constants import CAMERAS, GRIPPER_INDICES, STATE_DIM
 from policy import ACTPolicy
-from utils import load_data
+from utils import get_norm_stats, load_data, scan_episodes
 
 
 def set_seed(seed):
@@ -23,7 +23,9 @@ def set_seed(seed):
 
 
 def autocast(device):
-    return torch.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == "cuda")
+    # bfloat16 only on GPUs with native support (Ampere and newer); a T4 stays in float32
+    native = device.type == "cuda" and torch.cuda.get_device_capability()[0] >= 8
+    return torch.autocast(device.type, dtype=torch.bfloat16, enabled=native)
 
 
 def to_device(batch, device):
@@ -91,7 +93,8 @@ def train(args):
             if val < best:
                 best = val
                 save("policy_best.ckpt")
-            save(f"policy_step_{step}.ckpt")
+            if step % args.keep_every == 0 or step == args.num_steps:
+                save(f"policy_step_{step}.ckpt")
             torch.save({"model": policy.state_dict(), "optimizer": policy.optimizer.state_dict(),
                         "step": step, "best": best}, last)
 
@@ -161,7 +164,12 @@ def evaluate(args):
     policy.load_state_dict(torch.load(os.path.join(args.ckpt_dir, args.ckpt_name), map_location=device))
     policy.eval()
 
-    env = YAMEnv(args.sim_task, config["camera_names"], args.camera_backend)
+    start_qpos = stats.get("start_qpos")
+    if start_qpos is None:              # checkpoint trained before this was saved
+        if not args.dataset_dir:
+            raise SystemExit("add --dataset_dir <train_sim folder> to read the start pose")
+        start_qpos = get_norm_stats(scan_episodes(args.dataset_dir, stats["task_name"]))["start_qpos"]
+    env = YAMEnv(args.sim_task, config["camera_names"], args.camera_backend, start_qpos)
     results = []
     try:
         for i in range(args.num_rollouts):
@@ -199,7 +207,8 @@ def main():
     p.add_argument("--lr_backbone", type=float, default=1e-5)
     p.add_argument("--kl_weight", type=float, default=10)
     p.add_argument("--log_every", type=int, default=100)
-    p.add_argument("--save_every", type=int, default=5000)
+    p.add_argument("--save_every", type=int, default=1000)       # validate + resumable save
+    p.add_argument("--keep_every", type=int, default=5000)       # numbered checkpoints
     p.add_argument("--num_workers", type=int, default=8)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--no_pretrained", action="store_true")
@@ -213,7 +222,7 @@ def main():
     p.add_argument("--max_timesteps", type=int, default=3540)   # ABC's horizon, ~2 min
     p.add_argument("--execute_horizon", type=int, default=30)
     p.add_argument("--temporal_agg", action="store_true")
-    p.add_argument("--camera_backend", default="mjwarp", choices=["mjwarp", "mujoco"])
+    p.add_argument("--camera_backend", default="mujoco", choices=["mjwarp", "mujoco"])
     p.add_argument("--save_video", action="store_true")
     p.add_argument("--video_every", type=int, default=3)
     args = p.parse_args()
